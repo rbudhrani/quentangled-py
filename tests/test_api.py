@@ -19,7 +19,7 @@ class CircuitApiTests(unittest.TestCase):
         circuit.h(0)
         circuit.cnot(0, 1)
 
-        result = Simulator().execute(circuit)
+        result = Simulator().execute(circuit)[0]
 
         self.assertEqual(result.num_qubits, 2)
         self.assert_probability_almost_equal(result, 0, 0.5)
@@ -35,7 +35,7 @@ class CircuitApiTests(unittest.TestCase):
         other_thread_ran = threading.Event()
         worker = threading.Timer(0.01, other_thread_ran.set)
         worker.start()
-        result = Simulator().execute(circuit)
+        result = Simulator().execute(circuit)[0]
         ran_during_execution = other_thread_ran.is_set()
         worker.join()
 
@@ -62,7 +62,7 @@ class CircuitApiTests(unittest.TestCase):
             Circuit(2).cnot(-1, 0)
 
     def test_negative_probability_index_returns_none(self):
-        result = Simulator().execute(Circuit(1))
+        result = Simulator().execute(Circuit(1))[0]
 
         self.assertIsNone(result.probability(-1))
         self.assertIsNone(result.probability(-(1 << 200)))
@@ -72,23 +72,25 @@ class CircuitApiTests(unittest.TestCase):
 
         y_circuit = Circuit(1)
         y_circuit.y(0)
-        self.assert_probability_almost_equal(simulator.execute(y_circuit), 1, 1.0)
+        self.assert_probability_almost_equal(simulator.execute(y_circuit)[0], 1, 1.0)
 
         z_circuit = Circuit(1)
         z_circuit.x(0)
         z_circuit.z(0)
-        self.assert_probability_almost_equal(simulator.execute(z_circuit), 1, 1.0)
+        self.assert_probability_almost_equal(simulator.execute(z_circuit)[0], 1, 1.0)
 
         cz_circuit = Circuit(2)
         cz_circuit.x(0)
         cz_circuit.x(1)
         cz_circuit.cz(0, 1)
-        self.assertAlmostEqual(simulator.execute(cz_circuit).amplitudes()[3].real, -1.0)
+        self.assertAlmostEqual(
+            simulator.execute(cz_circuit)[0].amplitudes()[3].real, -1.0
+        )
 
         swap_circuit = Circuit(2)
         swap_circuit.x(0)
         swap_circuit.swap(0, 1)
-        self.assert_probability_almost_equal(simulator.execute(swap_circuit), 2, 1.0)
+        self.assert_probability_almost_equal(simulator.execute(swap_circuit)[0], 2, 1.0)
 
     def test_phase_rejects_non_finite_angle(self):
         with self.assertRaisesRegex(ValueError, "must be finite"):
@@ -108,7 +110,7 @@ class CircuitApiTests(unittest.TestCase):
         circuit.unitary(0, [0j, 1 + 0j, 1 + 0j, 0j], duration_ns=3.0)
         simulator = Simulator()
 
-        self.assert_probability_almost_equal(simulator.execute(circuit), 1, 1.0)
+        self.assert_probability_almost_equal(simulator.execute(circuit)[0], 1, 1.0)
         self.assertEqual(simulator.estimated_duration_ns(circuit), 3.0)
 
     def test_custom_unitary_accepts_optional_error_matrix(self):
@@ -119,7 +121,7 @@ class CircuitApiTests(unittest.TestCase):
             error_matrix=[1 + 0j, 0j, 0j, -1 + 0j],
         )
 
-        result = Simulator().execute(circuit)
+        result = Simulator().execute(circuit)[0]
 
         self.assert_probability_almost_equal(result, 1, 1.0)
         self.assertAlmostEqual(result.amplitudes()[1].real, -1.0)
@@ -137,7 +139,43 @@ class CircuitApiTests(unittest.TestCase):
             simulator = Simulator(config_path)
 
             self.assertEqual(simulator.estimated_duration_ns(circuit), 7.0)
-            self.assert_probability_almost_equal(simulator.execute(circuit), 1, 1.0)
+            self.assert_probability_almost_equal(
+                simulator.execute(circuit)[0], 1, 1.0
+            )
+
+    def test_execute_accepts_custom_single_qubit_initial_states(self):
+        result = Simulator().execute(Circuit(1), initial_state=[(0j, 1 + 0j)])[0]
+
+        self.assert_probability_almost_equal(result, 1, 1.0)
+
+    def test_execute_validates_custom_initial_states(self):
+        with self.assertRaisesRegex(
+            ValueError, "expected 1 single-qubit initial states"
+        ):
+            Simulator().execute(Circuit(1), initial_state=[])
+
+        with self.assertRaisesRegex(
+            ValueError, "must have finite, normalised amplitudes"
+        ):
+            Simulator().execute(Circuit(1), initial_state=[(1 + 0j, 1 + 0j)])
+
+    def test_state_preparation_errors_return_weighted_results(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "quentangled.toml"
+            config_path.write_text(
+                "[state_prep_error]\np = 0.25\np_x = 0.5\np_z = 0.25\n",
+                encoding="utf-8",
+            )
+            results = Simulator(config_path).execute(Circuit(1))
+
+        self.assertEqual(
+            [result.state_prep_errors for result in results],
+            [["none"], ["x"], ["z"]],
+        )
+        self.assertEqual(
+            [result.state_prep_error_probability for result in results],
+            [0.25, 0.5, 0.25],
+        )
 
     def test_invalid_simulator_configuration_is_reported(self):
         with tempfile.TemporaryDirectory() as directory:
