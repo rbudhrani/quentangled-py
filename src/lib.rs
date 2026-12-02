@@ -1,7 +1,10 @@
 use num_complex::Complex64;
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
-use quentangled::{Circuit, ConfigError, SimulationResult, Simulator, SimulatorConfig};
+use quentangled::{
+    Circuit, ConfigError, SimulationError, SimulationResult, Simulator, SimulatorConfig,
+    StatePrepError,
+};
 use std::path::PathBuf;
 
 #[pyclass(name = "Circuit")]
@@ -275,6 +278,29 @@ impl PySimulationResult {
     ) -> Option<f64> {
         basis_state.and_then(|index| self.inner.probability(index))
     }
+
+    #[getter]
+    /// Get the state preparation error applied to each qubit.
+    ///
+    /// Returns:
+    ///     A list containing ``"none"``, ``"x"``, or ``"z"`` for each qubit.
+    fn state_prep_errors(&self) -> Vec<&'static str> {
+        self.inner
+            .state_prep_errors()
+            .iter()
+            .map(|error| match error {
+                StatePrepError::NoError => "none",
+                StatePrepError::X => "x",
+                StatePrepError::Z => "z",
+            })
+            .collect()
+    }
+
+    #[getter]
+    /// Get the probability of this state preparation error assignment.
+    fn state_prep_error_probability(&self) -> f64 {
+        self.inner.state_prep_error_probability()
+    }
 }
 
 #[pyclass(name = "Simulator")]
@@ -318,25 +344,45 @@ impl PySimulator {
         Ok(Self { inner })
     }
 
-    /// Execute a circuit and return its final state.
+    /// Execute a circuit for every possible state preparation error assignment.
     ///
     /// Args:
     ///     circuit: Circuit to simulate.
+    ///     initial_state: Optional sequence of ``(amplitude_0, amplitude_1)``
+    ///         pairs, one normalised single-qubit state per qubit. Defaults
+    ///         to all qubits in ``|0>``.
     ///
     /// Returns:
-    ///     A :class:`SimulationResult` containing the final state amplitudes
-    ///     and probabilities.
+    ///     A list of :class:`SimulationResult` objects, one for each
+    ///     non-zero-probability state preparation error assignment.
+    ///
+    /// Raises:
+    ///     ValueError: If ``initial_state`` has the wrong number of qubits or
+    ///         contains a non-finite or non-normalised state.
+    ///     RuntimeError: If the number of state preparation assignments
+    ///         exceeds the platform's capacity.
     ///
     /// The Rust simulation runs without holding Python's GIL, allowing other
     /// Python threads to run while the circuit is executing.
-    fn execute(&self, py: Python<'_>, circuit: PyRef<'_, PyCircuit>) -> PySimulationResult {
+    #[pyo3(signature = (circuit, initial_state=None))]
+    fn execute(
+        &self,
+        py: Python<'_>,
+        circuit: PyRef<'_, PyCircuit>,
+        initial_state: Option<Vec<(Complex64, Complex64)>>,
+    ) -> PyResult<Vec<PySimulationResult>> {
         let simulator = self.inner.clone();
         let circuit_snapshot = circuit.inner.clone();
         drop(circuit);
 
-        PySimulationResult {
-            inner: py.detach(move || simulator.execute(&circuit_snapshot)),
-        }
+        py.detach(move || simulator.execute(&circuit_snapshot, initial_state.as_deref()))
+            .map(|results| {
+                results
+                    .into_iter()
+                    .map(|inner| PySimulationResult { inner })
+                    .collect()
+            })
+            .map_err(simulation_error)
     }
 
     /// Estimate a circuit's total duration.
@@ -387,6 +433,18 @@ fn probability_index(value: &Bound<'_, PyAny>) -> PyResult<Option<usize>> {
 
 fn circuit_error(error: quentangled::CircuitError) -> PyErr {
     PyValueError::new_err(error.to_string())
+}
+
+fn simulation_error(error: SimulationError) -> PyErr {
+    match error {
+        SimulationError::InitialStateQubitCountMismatch { .. }
+        | SimulationError::InvalidInitialQubitState { .. } => {
+            PyValueError::new_err(error.to_string())
+        }
+        SimulationError::StatePrepPermutationCountOverflow => {
+            PyRuntimeError::new_err(error.to_string())
+        }
+    }
 }
 
 #[pymodule]

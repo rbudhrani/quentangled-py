@@ -178,9 +178,9 @@ dependencies = [
 
 [[package]]
 name = "quentangled"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e189046183e61b3f104950ccec88ebb18bacb03dc47708da75ce8f23636e2eec"
+checksum = "d4d33a24db50c43b77d23ff2dc25ef301dc7f6f272643394852d2990f3b2e72a"
 dependencies = [
  "num-complex",
  "rayon",
