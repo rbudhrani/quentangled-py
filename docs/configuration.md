@@ -1,11 +1,15 @@
 # Simulator configuration
 
-`Simulator` optionally accepts a path to a TOML file. The file can configure
-the execution engine and per-gate duration and rotation-angle error:
+`Simulator` optionally accepts a path to a TOML file. The file can configure the execution engine, state-preparation error probabilities, and per-gate duration and rotation-angle error:
 
 ```toml
 [engine]
 parallel_threshold = 1
+
+[state_prep_error]
+p = 0.98
+p_x = 0.01
+p_z = 0.01
 
 [gates.x]
 time_ns = 25.0
@@ -25,10 +29,8 @@ circuit.h(0)
 circuit.cnot(0, 1)
 
 simulator = Simulator("quentangled.toml")
-result = simulator.execute(circuit)
+results = simulator.execute(circuit)
 print("Estimated duration (ns):", simulator.estimated_duration_ns(circuit))
 ```
 
-The simulator uses default settings when no path is supplied. Invalid values
-raise `ValueError`; file access or parsing failures raise `RuntimeError`.
-Duration estimates are reported in nanoseconds.
+The simulator uses default settings when no path is supplied. Invalid values raise `ValueError`; file access or parsing failures raise `RuntimeError`. Duration estimates are reported in nanoseconds. The state-preparation probabilities `p`, `p_x`, and `p_z` must be finite values in `[0, 1]` that sum to one. `execute()` returns one result per non-zero-probability assignment; each result exposes `state_prep_errors` (`"none"`, `"x"`, or `"z"` per qubit) and `state_prep_error_probability`.

@@ -29,13 +29,18 @@ circuit.h(0)
 # Apply a CNOT gate with control 0 and target 1 to entangle them
 circuit.cnot(0, 1)
 
-result = Simulator().execute(circuit)
-print("State probabilities:", result.probabilities())
+results = Simulator().execute(circuit)
+print("State probabilities:", results[0].probabilities())
 ```
 
 ## Gate configuration
-Gate durations and rotation-angle errors can be set in a TOML file:
+Gate durations, rotation-angle errors, and state-preparation error probabilities can be set in a TOML file:
 ```toml
+[state_prep_error]
+p = 1.0
+p_x = 0.0
+p_z = 0.0
+
 [gates.x]
 time_ns = 25.0
 rot_angle_err_rad = 0.2
@@ -47,10 +52,12 @@ time_ns = 150.0
 Pass the file path when creating the simulator:
 ```python
 simulator = Simulator("quentangled.toml")
-result = simulator.execute(circuit)
+results = simulator.execute(circuit)
 print("Estimated duration (ns):", simulator.estimated_duration_ns(circuit))
-print("State probabilities:", result.probabilities())
+print("State probabilities:", results[0].probabilities())
 ```
+
+`execute()` returns one `SimulationResult` for each non-zero-probability state-preparation error assignment. With the default configuration there is one result. Configure `p`, `p_x`, and `p_z` in `[state_prep_error]` to set the per-qubit probabilities of no error, an X error, and a Z error respectively; each result reports its assignment and probability.
 
 ## 🛠️ Contributing
 To contribute to this project, please open an issue and then create a pull request from it. To trigger the automated release job of the pipeline, the commits in the `main` branch must follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). `release-please` parses commits using this specification and then decides whether the MAJOR, MINOR or PATCH version should be updated and updates the `CHANGELOG` using the commits as descriptions, so the commit message is very important. Before merging the PR ensure that the squashed commit message follows the conventional commit convention. `release-please` opens up a release pull request that is updated with the latest commits in `main`. Once this pull request is merged, a new tag is created along with a corresponding GitHub release.
