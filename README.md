@@ -1,8 +1,8 @@
 # Quentangled
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![CI](https://github.com/rbudhrani/quentangled-py/actions/workflows/ci.yml/badge.svg)](https://github.com/rbudhrani/quentangled-py/actions/workflows/ci.yml)
-[![PyPI version](https://img.shields.io/pypi/v/quentangled)](https://pypi.org/project/quentangled/)
-[![Python versions](https://img.shields.io/pypi/pyversions/quentangled)](https://pypi.org/project/quentangled/)
+[![PyPI version](https://img.shields.io/pypi/v/quentangled?cacheSeconds=300)](https://pypi.org/project/quentangled/)
+[![Python versions](https://img.shields.io/pypi/pyversions/quentangled?cacheSeconds=300)](https://pypi.org/project/quentangled/)
 [![Documentation](https://img.shields.io/badge/docs-online-blue)](https://rbudhrani.github.io/quentangled-py/)
 
 A high-performance, multithreaded state vector based quantum circuit simulator for Python, powered by a core Rust backend. Designed for speed, thread safety, and a clean, familiar developer experience.
