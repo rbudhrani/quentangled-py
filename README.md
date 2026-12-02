@@ -47,6 +47,12 @@ rot_angle_err_rad = 0.2
 
 [gates.cnot]
 time_ns = 150.0
+
+# Override the defaults for qubit 1 (indices start at 0).
+[state_prep_error.qubits."1"]
+p = 0.9
+p_x = 0.05
+p_z = 0.05
 ```
 
 Pass the file path when creating the simulator:
@@ -57,7 +63,7 @@ print("Estimated duration (ns):", simulator.estimated_duration_ns(circuit))
 print("State probabilities:", results[0].probabilities())
 ```
 
-`execute()` returns one `SimulationResult` for each non-zero-probability state-preparation error assignment. With the default configuration there is one result. Configure `p`, `p_x`, and `p_z` in `[state_prep_error]` to set the per-qubit probabilities of no error, an X error, and a Z error respectively; each result reports its assignment and probability.
+`execute()` returns one `SimulationResult` for each non-zero-probability state-preparation error assignment. With the default configuration there is one result. Configure `p`, `p_x`, and `p_z` in `[state_prep_error]` to set default per-qubit probabilities of no error, an X error, and a Z error. Optional `[state_prep_error.qubits."<index>"]` tables override those defaults for individual zero-based qubit indices. Each result reports its per-qubit assignment and probability.
 
 ## 🛠️ Contributing
 To contribute to this project, please open an issue and then create a pull request from it. To trigger the automated release job of the pipeline, the commits in the `main` branch must follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). `release-please` parses commits using this specification and then decides whether the MAJOR, MINOR or PATCH version should be updated and updates the `CHANGELOG` using the commits as descriptions, so the commit message is very important. Before merging the PR ensure that the squashed commit message follows the conventional commit convention. `release-please` opens up a release pull request that is updated with the latest commits in `main`. Once this pull request is merged, a new tag is created along with a corresponding GitHub release.

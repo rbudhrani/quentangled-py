@@ -177,6 +177,41 @@ class CircuitApiTests(unittest.TestCase):
             [0.25, 0.5, 0.25],
         )
 
+    def test_state_preparation_error_probabilities_can_be_overridden_per_qubit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "quentangled.toml"
+            config_path.write_text(
+                "[state_prep_error]\np = 1.0\n"
+                '[state_prep_error.qubits."1"]\n'
+                "p = 0.25\np_x = 0.5\np_z = 0.25\n",
+                encoding="utf-8",
+            )
+            results = Simulator(config_path).execute(Circuit(2))
+
+        assignments = {
+            tuple(result.state_prep_errors): result.state_prep_error_probability
+            for result in results
+        }
+        self.assertEqual(
+            assignments,
+            {
+                ("none", "none"): 0.25,
+                ("none", "x"): 0.5,
+                ("none", "z"): 0.25,
+            },
+        )
+
+    def test_state_preparation_error_override_must_reference_a_circuit_qubit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "quentangled.toml"
+            config_path.write_text(
+                '[state_prep_error.qubits."1"]\np = 1.0\n',
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(ValueError, "references qubit 1"):
+                Simulator(config_path).execute(Circuit(1))
+
     def test_invalid_simulator_configuration_is_reported(self):
         with tempfile.TemporaryDirectory() as directory:
             config_path = Path(directory) / "quentangled.toml"

@@ -358,7 +358,8 @@ impl PySimulator {
     ///
     /// Raises:
     ///     ValueError: If ``initial_state`` has the wrong number of qubits or
-    ///         contains a non-finite or non-normalised state.
+    ///         contains a non-finite or non-normalised state, or if a
+    ///         state-preparation override refers to a qubit outside the circuit.
     ///     RuntimeError: If the number of state preparation assignments
     ///         exceeds the platform's capacity.
     ///
@@ -438,7 +439,8 @@ fn circuit_error(error: quentangled::CircuitError) -> PyErr {
 fn simulation_error(error: SimulationError) -> PyErr {
     match error {
         SimulationError::InitialStateQubitCountMismatch { .. }
-        | SimulationError::InvalidInitialQubitState { .. } => {
+        | SimulationError::InvalidInitialQubitState { .. }
+        | SimulationError::StatePrepErrorQubitOutOfRange { .. } => {
             PyValueError::new_err(error.to_string())
         }
         SimulationError::StatePrepPermutationCountOverflow => {
