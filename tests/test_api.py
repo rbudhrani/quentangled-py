@@ -139,9 +139,7 @@ class CircuitApiTests(unittest.TestCase):
             simulator = Simulator(config_path)
 
             self.assertEqual(simulator.estimated_duration_ns(circuit), 7.0)
-            self.assert_probability_almost_equal(
-                simulator.execute(circuit)[0], 1, 1.0
-            )
+            self.assert_probability_almost_equal(simulator.execute(circuit)[0], 1, 1.0)
 
     def test_execute_accepts_custom_single_qubit_initial_states(self):
         result = Simulator().execute(Circuit(1), initial_state=[(0j, 1 + 0j)])[0]
