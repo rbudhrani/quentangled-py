@@ -9,7 +9,6 @@ A high-performance, multithreaded state vector based quantum circuit simulator f
 
 ## 🚀 Installation
 This package is built with PyO3 and managed via `maturin`.
-
 To build and install it locally for development:
 ```zsh
 uv run maturin develop
@@ -33,14 +32,9 @@ results = Simulator().execute(circuit)
 print("State probabilities:", results[0].probabilities())
 ```
 
-## Gate configuration
+## Configuration
 Gate durations, rotation-angle errors, and state-preparation error probabilities can be set in a TOML file:
 ```toml
-[state_prep_error]
-p = 1.0
-p_x = 0.0
-p_z = 0.0
-
 [gates.x]
 time_ns = 25.0
 rot_angle_err_rad = 0.2
@@ -48,7 +42,6 @@ rot_angle_err_rad = 0.2
 [gates.cnot]
 time_ns = 150.0
 
-# Override the defaults for qubit 1 (indices start at 0).
 [state_prep_error.qubits."1"]
 p = 0.9
 p_x = 0.05
@@ -57,8 +50,12 @@ p_z = 0.05
 
 Pass the file path when creating the simulator:
 ```python
+# Create a simulatorinstance with the configuration file
 simulator = Simulator("quentangled.toml")
+
+# Then run the circuit created (e.g. the one created above)
 results = simulator.execute(circuit)
+
 print("Estimated duration (ns):", simulator.estimated_duration_ns(circuit))
 print("State probabilities:", results[0].probabilities())
 ```
