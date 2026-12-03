@@ -227,6 +227,41 @@ class CircuitApiTests(unittest.TestCase):
             ):
                 Simulator(config_path)
 
+    def test_bell_state_has_readable_basis_states(self):
+        """Basis states and top states should use padded binary labels."""
+        circuit = Circuit(2)
+        circuit.h(0)
+        circuit.cnot(0, 1)
+        result = Simulator().execute(circuit)[0]
+
+        self.assertEqual(
+            result.basis_states(),
+            [("00", 0.5), ("01", 0.0), ("10", 0.0), ("11", 0.5)],
+        )
+        self.assertEqual(
+            [state for state, _ in result.top_states()],
+            ["00", "11", "01", "10"],
+        )
+        self.assertIn("2 qubits", repr(result))
+
+    def test_top_states_supports_zero_and_small_limits(self):
+        """A top-state limit of zero should return no states."""
+        result = Simulator().execute(Circuit(1))[0]
+
+        self.assertEqual(result.top_states(0), [])
+        self.assertEqual(len(result.top_states(20)), 2)
+
+    def test_three_qubit_top_states_default_to_five(self):
+        """The default top-state limit should be five."""
+        circuit = Circuit(3)
+        for qubit in range(3):
+            circuit.h(qubit)
+
+        result = Simulator().execute(circuit)[0]
+
+        self.assertEqual(len(result.top_states()), 5)
+        self.assertEqual(len(result.top_states(20)), 8)
+
 
 if __name__ == "__main__":
     unittest.main()
