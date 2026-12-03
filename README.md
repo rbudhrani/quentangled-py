@@ -1,15 +1,14 @@
 # Quentangled
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![CI](https://github.com/rbudhrani/quentangled-py/actions/workflows/ci.yml/badge.svg)](https://github.com/rbudhrani/quentangled-py/actions/workflows/ci.yml)
-[![PyPI version](https://img.shields.io/pypi/v/quentangled)](https://pypi.org/project/quentangled/)
-[![Python versions](https://img.shields.io/pypi/pyversions/quentangled)](https://pypi.org/project/quentangled/)
+[![PyPI version](https://img.shields.io/pypi/v/quentangled?cacheSeconds=300)](https://pypi.org/project/quentangled/)
+[![Python versions](https://img.shields.io/pypi/pyversions/quentangled?cacheSeconds=300)](https://pypi.org/project/quentangled/)
 [![Documentation](https://img.shields.io/badge/docs-online-blue)](https://rbudhrani.github.io/quentangled-py/)
 
 A high-performance, multithreaded state vector based quantum circuit simulator for Python, powered by a core Rust backend. Designed for speed, thread safety, and a clean, familiar developer experience.
 
 ## 🚀 Installation
 This package is built with PyO3 and managed via `maturin`.
-
 To build and install it locally for development:
 ```zsh
 uv run maturin develop
@@ -29,12 +28,12 @@ circuit.h(0)
 # Apply a CNOT gate with control 0 and target 1 to entangle them
 circuit.cnot(0, 1)
 
-result = Simulator().execute(circuit)
-print("State probabilities:", result.probabilities())
+results = Simulator().execute(circuit)
+print("State probabilities:", results[0].probabilities())
 ```
 
-## Gate configuration
-Gate durations and rotation-angle errors can be set in a TOML file:
+## Configuration
+Gate durations, rotation-angle errors, and state-preparation error probabilities can be set in a TOML file:
 ```toml
 [gates.x]
 time_ns = 25.0
@@ -42,15 +41,26 @@ rot_angle_err_rad = 0.2
 
 [gates.cnot]
 time_ns = 150.0
+
+[state_prep_error.qubits."1"]
+p = 0.9
+p_x = 0.05
+p_z = 0.05
 ```
 
 Pass the file path when creating the simulator:
 ```python
+# Create a simulatorinstance with the configuration file
 simulator = Simulator("quentangled.toml")
-result = simulator.execute(circuit)
+
+# Then run the circuit created (e.g. the one created above)
+results = simulator.execute(circuit)
+
 print("Estimated duration (ns):", simulator.estimated_duration_ns(circuit))
-print("State probabilities:", result.probabilities())
+print("State probabilities:", results[0].probabilities())
 ```
+
+`execute()` returns one `SimulationResult` for each non-zero-probability state-preparation error assignment. With the default configuration there is one result. Configure `p`, `p_x`, and `p_z` in `[state_prep_error]` to set default per-qubit probabilities of no error, an X error, and a Z error. Optional `[state_prep_error.qubits."<index>"]` tables override those defaults for individual zero-based qubit indices. Each result reports its per-qubit assignment and probability.
 
 ## 🛠️ Contributing
 To contribute to this project, please open an issue and then create a pull request from it. To trigger the automated release job of the pipeline, the commits in the `main` branch must follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). `release-please` parses commits using this specification and then decides whether the MAJOR, MINOR or PATCH version should be updated and updates the `CHANGELOG` using the commits as descriptions, so the commit message is very important. Before merging the PR ensure that the squashed commit message follows the conventional commit convention. `release-please` opens up a release pull request that is updated with the latest commits in `main`. Once this pull request is merged, a new tag is created along with a corresponding GitHub release.
