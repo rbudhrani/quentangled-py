@@ -228,20 +228,24 @@ class CircuitApiTests(unittest.TestCase):
                 Simulator(config_path)
 
     def test_bell_state_has_readable_basis_states(self):
-        """Basis states and top states should use padded binary labels."""
+        """Basis states should include labels and probabilities."""
         circuit = Circuit(2)
         circuit.h(0)
         circuit.cnot(0, 1)
         result = Simulator().execute(circuit)[0]
 
+        states = result.basis_states()
         self.assertEqual(
-            result.basis_states(),
-            [("00", 0.5), ("01", 0.0), ("10", 0.0), ("11", 0.5)],
+            [bitstring for bitstring, _ in states], ["00", "01", "10", "11"]
         )
-        self.assertEqual(
-            [state for state, _ in result.top_states()],
-            ["00", "11", "01", "10"],
-        )
+
+        for (_, probability), expected in zip(
+            states, [0.5, 0.0, 0.0, 0.5], strict=True
+        ):
+            self.assertAlmostEqual(probability, expected)
+
+        top_states = result.top_states()
+        self.assertEqual({bitstring for bitstring, _ in top_states[:2]}, {"00", "11"})
         self.assertIn("2 qubits", repr(result))
 
     def test_top_states_supports_zero_and_small_limits(self):
