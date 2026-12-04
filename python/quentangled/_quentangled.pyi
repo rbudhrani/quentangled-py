@@ -248,14 +248,6 @@ class SimulationResult:
             OverflowError: If ``limit`` is negative or exceeds the platform's
                 integer range.
         """
-    def __repr__(self) -> str:
-        """Return a concise textual summary of this simulation result.
-
-        Returns:
-            A readable representation containing the qubit count, the
-            highest-probability basis states, and, when applicable, the
-            state-preparation error probability.
-        """
     @property
     def state_prep_errors(
         self,
