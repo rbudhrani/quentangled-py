@@ -25,17 +25,103 @@ class Circuit:
     ) -> None: ...
 
 class SimulationResult:
-    """Final state amplitudes and measurement probabilities."""
+    """Final state amplitudes and measurement probabilities from a simulation.
+
+    A result describes one state-preparation error assignment. When state
+    preparation errors are configured, ``Simulator.execute()`` may return
+    multiple results, each with its own assignment and probability weight.
+
+    Amplitudes and probabilities are ordered by computational-basis index.
+    """
 
     @property
-    def num_qubits(self) -> int: ...
-    def amplitudes(self) -> list[complex]: ...
-    def probabilities(self) -> list[float]: ...
-    def probability(self, basis_state: int) -> float | None: ...
+    def num_qubits(self) -> int:
+        """Return the number of qubits represented by this result.
+
+        Returns:
+            The number of qubits in the simulated state.
+        """
+    def amplitudes(self) -> list[complex]:
+        """Return the state-vector amplitudes.
+
+        Amplitudes are ordered by computational-basis index, from ``0`` to
+        ``2**num_qubits - 1``.
+
+        Returns:
+            A list of complex amplitudes, one for each basis state.
+        """
+    def probabilities(self) -> list[float]:
+        """Return the measurement probability of every basis state.
+
+        Probabilities are ordered by computational-basis index, from ``0`` to
+        ``2**num_qubits - 1``.
+
+        Returns:
+            A list of probabilities, one for each basis state.
+        """
+    def probability(self, basis_state: int) -> float | None:
+        """Return the probability of one computational-basis state.
+
+        Args:
+            basis_state: Integer index of the basis state. Valid indices range
+                from ``0`` through ``2**num_qubits - 1``.
+
+        Returns:
+            The state's probability, or ``None`` if the index is negative or
+            outside the range represented by this result.
+
+        Raises:
+            TypeError: If ``basis_state`` is not an integer.
+            OverflowError: If the index cannot be represented by the platform.
+        """
+    def basis_states(self) -> list[tuple[str, float]]:
+        """Return every basis state as a bit string with its probability.
+
+        Each bit string is the binary representation of its basis-state index,
+        padded to ``num_qubits`` characters. Pairs are returned in ascending
+        basis-index order.
+
+        Returns:
+            A list of ``(bit_string, probability)`` pairs. Its length is
+            ``2**num_qubits``.
+        """
+    def top_states(self, limit: int = 5) -> list[tuple[str, float]]:
+        """Return the basis states with the highest probabilities.
+
+        Results are ordered by descending probability. If states have equal
+        probabilities, they are ordered by ascending basis-state index. States
+        with zero probability may be included if there are fewer than
+        ``limit`` higher-probability states.
+
+        Args:
+            limit: Maximum number of states to return. Defaults to ``5``.
+                A value of ``0`` returns an empty list.
+
+        Returns:
+            Up to ``limit`` ``(bit_string, probability)`` pairs.
+
+        Raises:
+            TypeError: If ``limit`` cannot be interpreted as an integer.
+            OverflowError: If ``limit`` is negative or exceeds the platform's
+                integer range.
+        """
     @property
-    def state_prep_errors(self) -> list[Literal["none", "x", "z"]]: ...
+    def state_prep_errors(
+        self,
+    ) -> list[Literal["none", "x", "z"]]:
+        """Return the state-preparation error applied to each qubit.
+
+        Returns:
+            A list containing ``"none"``, ``"x"``, or ``"z"`` for each qubit.
+        """
     @property
-    def state_prep_error_probability(self) -> float: ...
+    def state_prep_error_probability(self) -> float:
+        """Return the probability weight of this error assignment.
+
+        Returns:
+            The probability of the state-preparation error assignment
+            represented by this result.
+        """
 
 class Simulator:
     """Simulator configured for one execution engine and gate settings."""

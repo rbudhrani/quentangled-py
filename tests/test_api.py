@@ -227,6 +227,45 @@ class CircuitApiTests(unittest.TestCase):
             ):
                 Simulator(config_path)
 
+    def test_bell_state_has_readable_basis_states(self):
+        """Basis states should include labels and probabilities."""
+        circuit = Circuit(2)
+        circuit.h(0)
+        circuit.cnot(0, 1)
+        result = Simulator().execute(circuit)[0]
+
+        states = result.basis_states()
+        self.assertEqual(
+            [bitstring for bitstring, _ in states], ["00", "01", "10", "11"]
+        )
+
+        for (_, probability), expected in zip(
+            states, [0.5, 0.0, 0.0, 0.5], strict=True
+        ):
+            self.assertAlmostEqual(probability, expected)
+
+        top_states = result.top_states()
+        self.assertEqual({bitstring for bitstring, _ in top_states[:2]}, {"00", "11"})
+        self.assertIn("2 qubits", repr(result))
+
+    def test_top_states_supports_zero_and_small_limits(self):
+        """A top-state limit of zero should return no states."""
+        result = Simulator().execute(Circuit(1))[0]
+
+        self.assertEqual(result.top_states(0), [])
+        self.assertEqual(len(result.top_states(20)), 2)
+
+    def test_three_qubit_top_states_default_to_five(self):
+        """The default top-state limit should be five."""
+        circuit = Circuit(3)
+        for qubit in range(3):
+            circuit.h(qubit)
+
+        result = Simulator().execute(circuit)[0]
+
+        self.assertEqual(len(result.top_states()), 5)
+        self.assertEqual(len(result.top_states(20)), 8)
+
 
 if __name__ == "__main__":
     unittest.main()

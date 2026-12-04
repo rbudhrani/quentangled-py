@@ -301,6 +301,108 @@ impl PySimulationResult {
     fn state_prep_error_probability(&self) -> f64 {
         self.inner.state_prep_error_probability()
     }
+
+    /// Return every computational-basis state and its measurement probability.
+    ///
+    /// The returned pairs are ordered by basis-state index. For `n` qubits,
+    /// each bit string is padded to exactly `n` characters. Basis index zero
+    /// corresponds to `"00...0"` and index `2^n - 1` corresponds to
+    /// `"11...1"`. Qubit zero is the most-significant bit.
+    ///
+    /// Returns:
+    ///     A list of `(bit_string, probability)` pairs.
+    fn basis_states(&self) -> Vec<(String, f64)> {
+        let width = self.inner.num_qubits();
+        self.inner
+            .probabilities()
+            .into_iter()
+            .enumerate()
+            .map(|(index, probability)| (format!("{index:0width$b}", width = width), probability))
+            .collect()
+    }
+
+    #[pyo3(signature = (limit=5))]
+    /// Return the states with the highest measurement probabilities.
+    ///
+    /// States are ranked in descending probability order. When probabilities
+    /// are tied, basis indices are ordered from lowest to highest. Zero
+    /// probabilities are included if they fit within `limit`.
+    ///
+    /// Args:
+    ///     limit: Maximum number of states to return. Defaults to `5`.
+    ///
+    /// Returns:
+    ///     A list of `(bit_string, probability)` pairs.
+    ///
+    /// Raises:
+    ///     TypeError: If `limit` is not an integer.
+    ///     OverflowError: If `limit` is negative or exceeds the platform range.
+    fn top_states(&self, limit: usize) -> Vec<(String, f64)> {
+        let width = self.inner.num_qubits();
+        let mut states: Vec<(usize, f64)> =
+            self.inner.probabilities().into_iter().enumerate().collect();
+
+        states.sort_by(
+            |(left_index, left_probability), (right_index, right_probability)| {
+                right_probability
+                    .total_cmp(left_probability)
+                    .then_with(|| left_index.cmp(right_index))
+            },
+        );
+
+        states
+            .into_iter()
+            .take(limit)
+            .map(|(index, probability)| (format!("{index:0width$b}", width = width), probability))
+            .collect()
+    }
+
+    /// Return a concise textual representation of this simulation result.
+    ///
+    /// The representation includes the qubit count, the highest-probability
+    /// basis states, and the state-preparation error probability when it is
+    /// not `1.0`. Probabilities are formatted with six significant digits.
+    ///
+    /// Returns:
+    ///     A readable string summarizing the result.
+    fn __repr__(&self) -> String {
+        let qubit_label = if self.inner.num_qubits() == 1 {
+            "qubit"
+        } else {
+            "qubits"
+        };
+
+        let states: Vec<String> = self
+            .top_states(5)
+            .into_iter()
+            .filter(|(_, probability)| *probability > 0.0)
+            .map(|(bitstring, probability)| format!("{bitstring}: {probability:.6}"))
+            .collect();
+
+        let probability_summary = if states.is_empty() {
+            "(no non-zero probabilities)".to_string()
+        } else {
+            states.join(", ")
+        };
+
+        let error_probability = self.inner.state_prep_error_probability();
+        if error_probability < 1.0 {
+            format!(
+                "SimulationResult({} {}, error_probability={:.6}, probabilities=[{}])",
+                self.inner.num_qubits(),
+                qubit_label,
+                error_probability,
+                probability_summary,
+            )
+        } else {
+            format!(
+                "SimulationResult({} {}, probabilities=[{}])",
+                self.inner.num_qubits(),
+                qubit_label,
+                probability_summary,
+            )
+        }
+    }
 }
 
 #[pyclass(name = "Simulator")]
