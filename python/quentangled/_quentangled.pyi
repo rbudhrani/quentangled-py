@@ -3,26 +3,134 @@ from os import PathLike
 from typing import Literal
 
 class Circuit:
-    """Validated quantum circuit built from indexed qubit gates."""
+    """A validated quantum circuit built from indexed qubit gates.
 
-    def __init__(self, num_qubits: int) -> None: ...
+    Qubits are indexed from zero through ``num_qubits - 1``. Gate methods
+    validate qubit indices and gate parameters as the circuit is built.
+    """
+
+    def __init__(self, num_qubits: int) -> None:
+        """Create an empty circuit containing ``num_qubits`` qubits.
+
+        Args:
+            num_qubits: Number of qubits in the circuit.
+
+        Raises:
+            ValueError: If ``num_qubits`` is negative.
+        """
     @property
-    def num_qubits(self) -> int: ...
-    def x(self, target: int) -> None: ...
-    def y(self, target: int) -> None: ...
-    def z(self, target: int) -> None: ...
-    def h(self, target: int) -> None: ...
-    def phase(self, target: int, theta: float) -> None: ...
-    def cnot(self, control: int, target: int) -> None: ...
-    def cz(self, control: int, target: int) -> None: ...
-    def swap(self, q1: int, q2: int) -> None: ...
+    def num_qubits(self) -> int:
+        """Return the number of qubits in the circuit.
+
+        Returns:
+            The circuit width.
+        """
+    def x(self, target: int) -> None:
+        """Apply an X (bit-flip) gate to a qubit.
+
+        Args:
+            target: Index of the target qubit.
+
+        Raises:
+            ValueError: If ``target`` is outside the circuit.
+        """
+    def y(self, target: int) -> None:
+        """Apply a Y gate to a qubit.
+
+        Args:
+            target: Index of the target qubit.
+
+        Raises:
+            ValueError: If ``target`` is outside the circuit.
+        """
+    def z(self, target: int) -> None:
+        """Apply a Z (phase-flip) gate to a qubit.
+
+        Args:
+            target: Index of the target qubit.
+
+        Raises:
+            ValueError: If ``target`` is outside the circuit.
+        """
+    def h(self, target: int) -> None:
+        """Apply a Hadamard gate to a qubit.
+
+        Args:
+            target: Index of the target qubit.
+
+        Raises:
+            ValueError: If ``target`` is outside the circuit.
+        """
+    def phase(self, target: int, theta: float) -> None:
+        """Apply a phase gate to a qubit.
+
+        Args:
+            target: Index of the target qubit.
+            theta: Phase angle in radians.
+
+        Raises:
+            ValueError: If ``target`` is outside the circuit or ``theta`` is
+                not finite.
+        """
+    def cnot(self, control: int, target: int) -> None:
+        """Apply a controlled-NOT gate.
+
+        Args:
+            control: Index of the control qubit.
+            target: Index of the target qubit.
+
+        Raises:
+            ValueError: If either index is outside the circuit or the control
+                and target are the same qubit.
+        """
+    def cz(self, control: int, target: int) -> None:
+        """Apply a controlled-Z gate.
+
+        Args:
+            control: Index of the control qubit.
+            target: Index of the target qubit.
+
+        Raises:
+            ValueError: If either index is outside the circuit or the control
+                and target are the same qubit.
+        """
+    def swap(self, q1: int, q2: int) -> None:
+        """Swap the states of two qubits.
+
+        Args:
+            q1: Index of the first qubit.
+            q2: Index of the second qubit.
+
+        Raises:
+            ValueError: If either index is outside the circuit or both indices
+                refer to the same qubit.
+        """
     def unitary(
         self,
         target: int,
         matrix: Sequence[complex],
         error_matrix: Sequence[complex] | None = None,
         duration_ns: float = 0.0,
-    ) -> None: ...
+    ) -> None:
+        """Apply a custom 2x2 gate to one qubit.
+
+        Matrix entries are supplied in row-major order. An optional error
+        matrix is applied as the gate's error model. ``duration_ns`` is
+        recorded for simulator duration estimates.
+
+        Args:
+            target: Index of the target qubit.
+            matrix: Exactly four complex values representing the 2x2 gate
+                matrix in row-major order.
+            error_matrix: Optional four complex values representing the 2x2
+                error matrix in row-major order.
+            duration_ns: Gate duration in nanoseconds. Defaults to ``0.0``.
+
+        Raises:
+            ValueError: If a matrix does not contain exactly four complex
+                values, ``target`` is outside the circuit, or a gate parameter
+                is invalid.
+        """
 
 class SimulationResult:
     """Final state amplitudes and measurement probabilities from a simulation.
@@ -140,6 +248,14 @@ class SimulationResult:
             OverflowError: If ``limit`` is negative or exceeds the platform's
                 integer range.
         """
+    def __repr__(self) -> str:
+        """Return a concise textual summary of this simulation result.
+
+        Returns:
+            A readable representation containing the qubit count, the
+            highest-probability basis states, and, when applicable, the
+            state-preparation error probability.
+        """
     @property
     def state_prep_errors(
         self,
@@ -159,12 +275,57 @@ class SimulationResult:
         """
 
 class Simulator:
-    """Simulator configured for one execution engine and gate settings."""
+    """A simulator configured for one execution engine and gate settings.
 
-    def __init__(self, config_path: str | PathLike[str] | None = None) -> None: ...
+    Create a simulator with the default configuration or load configuration
+    from a TOML file.
+    """
+
+    def __init__(self, config_path: str | PathLike[str] | None = None) -> None:
+        """Create a simulator, optionally loading settings from a TOML file.
+
+        Args:
+            config_path: Optional path to a TOML configuration file. A string
+                or path-like object is accepted. Defaults to ``None``.
+
+        Raises:
+            ValueError: If the configuration is invalid or the simulator cannot
+                be created from it.
+            RuntimeError: If the file cannot be read or parsed.
+        """
     def execute(
         self,
         circuit: Circuit,
         initial_state: Sequence[tuple[complex, complex]] | None = None,
-    ) -> list[SimulationResult]: ...
-    def estimated_duration_ns(self, circuit: Circuit) -> float: ...
+    ) -> list[SimulationResult]:
+        """Execute a circuit for every applicable state-preparation assignment.
+
+        Args:
+            circuit: Circuit to simulate.
+            initial_state: Optional sequence of ``(amplitude_0, amplitude_1)``
+                pairs, one normalised single-qubit state per qubit. Defaults to
+                all qubits in ``|0>``.
+
+        Returns:
+            A list of :class:`SimulationResult` objects, one for each
+            non-zero-probability state-preparation error assignment.
+
+        Raises:
+            ValueError: If ``initial_state`` has the wrong size or contains a
+                non-finite or non-normalised state, or if a state-preparation
+                override refers to a qubit outside the circuit.
+            RuntimeError: If the number of state-preparation assignments
+                exceeds the platform's capacity.
+        """
+    def estimated_duration_ns(self, circuit: Circuit) -> float:
+        """Estimate a circuit's total duration in nanoseconds.
+
+        The estimate uses configured gate durations; it does not measure
+        wall-clock execution time.
+
+        Args:
+            circuit: Circuit whose duration should be estimated.
+
+        Returns:
+            Estimated duration in nanoseconds.
+        """
