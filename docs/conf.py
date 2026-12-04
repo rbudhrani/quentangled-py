@@ -5,9 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
 project_metadata = tomllib.loads(
-    (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(
-        encoding="utf-8"
-    )
+    (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
 )
 
 project = "Quentangled"

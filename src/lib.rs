@@ -279,6 +279,65 @@ impl PySimulationResult {
         basis_state.and_then(|index| self.inner.probability(index))
     }
 
+    /// Calculate the Shannon entropy of the measurement probabilities in bits.
+    ///
+    /// Zero-probability states are ignored. A deterministic result has an
+    /// entropy of ``0.0``.
+    ///
+    /// Returns:
+    ///     Shannon entropy in bits.
+    fn probability_entropy(&self) -> f64 {
+        self.inner
+            .probabilities()
+            .into_iter()
+            .filter(|probability| *probability > 0.0)
+            .map(|probability| -probability * probability.log2())
+            .sum()
+    }
+
+    /// Return basis states with non-zero measurement probabilities.
+    ///
+    /// States are ordered by basis-state index. Each bit string is padded to
+    /// exactly the number of qubits represented by this result.
+    ///
+    /// Returns:
+    ///     A list of ``(bit_string, probability)`` pairs.
+    fn nonzero_probabilities(&self) -> Vec<(String, f64)> {
+        self.basis_states()
+            .into_iter()
+            .filter(|(_, probability)| *probability > 0.0)
+            .collect()
+    }
+
+    /// Return basis states whose measurement probability meets a threshold.
+    ///
+    /// States are ordered by basis-state index. Each bit string is padded to
+    /// exactly the number of qubits represented by this result.
+    ///
+    /// Args:
+    ///     threshold: Minimum probability to include, between ``0.0`` and
+    ///         ``1.0`` inclusive.
+    ///
+    /// Returns:
+    ///     A list of ``(bit_string, probability)`` pairs.
+    ///
+    /// Raises:
+    ///     ValueError: If ``threshold`` is not finite or is outside the
+    ///         inclusive range ``[0.0, 1.0]``.
+    fn probability_at_least(&self, threshold: f64) -> PyResult<Vec<(String, f64)>> {
+        if !threshold.is_finite() || !(0.0..=1.0).contains(&threshold) {
+            return Err(PyValueError::new_err(
+                "threshold must be between 0.0 and 1.0 inclusive",
+            ));
+        }
+
+        Ok(self
+            .basis_states()
+            .into_iter()
+            .filter(|(_, probability)| *probability >= threshold)
+            .collect())
+    }
+
     #[getter]
     /// Get the state preparation error applied to each qubit.
     ///

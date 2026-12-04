@@ -49,8 +49,7 @@ assert result.probability(2) == 1.0
 circuit = Circuit(1)
 circuit.unitary(
     0,
-    [0j, 1 + 0j,
-     1 + 0j, 0j],
+    [0j, 1 + 0j, 1 + 0j, 0j],
     duration_ns=12.0,
 )
 
