@@ -27,6 +27,60 @@ class CircuitApiTests(unittest.TestCase):
         self.assert_probability_almost_equal(result, 1, 0.0)
         self.assertEqual(len(result.amplitudes()), 4)
 
+    def test_probability_summaries_for_bell_state(self):
+        circuit = Circuit(2)
+        circuit.h(0)
+        circuit.cnot(0, 1)
+        result = Simulator().execute(circuit)[0]
+
+        self.assertAlmostEqual(result.probability_entropy(), 1.0)
+        nonzero = result.nonzero_probabilities()
+        self.assertEqual([state for state, _ in nonzero], ["00", "11"])
+        for (_, probability), expected in zip(nonzero, [0.5, 0.5], strict=True):
+            self.assertAlmostEqual(probability, expected)
+
+        thresholded = result.probability_at_least(0.5)
+        self.assertEqual([state for state, _ in thresholded], ["00", "11"])
+        for (_, probability), expected in zip(thresholded, [0.5, 0.5], strict=True):
+            self.assertAlmostEqual(probability, expected)
+
+    def test_probability_summaries_for_deterministic_state(self):
+        circuit = Circuit(2)
+        circuit.x(1)
+        result = Simulator().execute(circuit)[0]
+
+        self.assertEqual(result.probability_entropy(), 0.0)
+        self.assertEqual(result.nonzero_probabilities(), [("10", 1.0)])
+        self.assertEqual(result.probability_at_least(1.0), [("10", 1.0)])
+        self.assertEqual(result.probability_at_least(0.0), result.basis_states())
+
+    def test_probability_at_least_validates_threshold(self):
+        result = Simulator().execute(Circuit(1))[0]
+
+        for threshold in (-0.1, 1.1, math.nan, math.inf, -math.inf):
+            with (
+                self.subTest(threshold=threshold),
+                self.assertRaisesRegex(ValueError, "threshold"),
+            ):
+                result.probability_at_least(threshold)
+
+    def test_probability_summaries_for_state_preparation_error_results(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "quentangled.toml"
+            config_path.write_text(
+                "[state_prep_error]\np = 0.25\np_x = 0.5\np_z = 0.25\n",
+                encoding="utf-8",
+            )
+            results = Simulator(config_path).execute(Circuit(1))
+
+        self.assertEqual(
+            [result.nonzero_probabilities() for result in results],
+            [[("0", 1.0)], [("1", 1.0)], [("0", 1.0)]],
+        )
+        self.assertEqual(
+            [result.probability_entropy() for result in results], [0.0] * 3
+        )
+
     def test_execute_releases_gil_for_other_python_threads(self):
         circuit = Circuit(22)
         for qubit in range(circuit.num_qubits):

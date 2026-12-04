@@ -74,6 +74,41 @@ class SimulationResult:
             TypeError: If ``basis_state`` is not an integer.
             OverflowError: If the index cannot be represented by the platform.
         """
+    def probability_entropy(self) -> float:
+        """Calculate the Shannon entropy of measurement probabilities in bits.
+
+        Zero-probability states are ignored. A deterministic result has an
+        entropy of ``0.0``.
+
+        Returns:
+            Shannon entropy in bits.
+        """
+    def nonzero_probabilities(self) -> list[tuple[str, float]]:
+        """Return basis states with non-zero measurement probabilities.
+
+        States are ordered by basis-state index. Each bit string is padded to
+        exactly the number of qubits represented by this result.
+
+        Returns:
+            A list of ``(bit_string, probability)`` pairs.
+        """
+    def probability_at_least(self, threshold: float) -> list[tuple[str, float]]:
+        """Return basis states whose probability meets a threshold.
+
+        States are ordered by basis-state index. Each bit string is padded to
+        exactly the number of qubits represented by this result.
+
+        Args:
+            threshold: Minimum probability to include, between ``0.0`` and
+                ``1.0`` inclusive.
+
+        Returns:
+            A list of ``(bit_string, probability)`` pairs.
+
+        Raises:
+            ValueError: If ``threshold`` is not finite or is outside the
+                inclusive range ``[0.0, 1.0]``.
+        """
     def basis_states(self) -> list[tuple[str, float]]:
         """Return every basis state as a bit string with its probability.
 
