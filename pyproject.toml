@@ -13,6 +13,9 @@ classifiers = [
   "Programming Language :: Rust",
 ]
 
+[project.optional-dependencies]
+plot = ["matplotlib>=3.10.7", "seaborn>=0.13.2"]
+
 [build-system]
 requires = ["maturin>=1.9,<2"]
 build-backend = "maturin"
@@ -34,3 +37,6 @@ docs = [
     "sphinx>=8.2.0",
     "sphinx-rtd-theme>=3.0.2",
 ]
+
+[tool.ty.analysis]
+allowed-unresolved-imports = ["matplotlib", "matplotlib.axes", "seaborn"]
