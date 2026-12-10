@@ -267,14 +267,14 @@ class SimulationResult:
                 to ``False``.
 
         Returns:
-            The Matplotlib Axes containing the chart.
+            The Matplotlib Axes containing the Seaborn chart.
 
         Raises:
             ValueError: If ``top`` is zero or the full basis exceeds 32 states
                 and ``top`` is omitted.
             TypeError: If ``top`` cannot be interpreted as an integer.
             OverflowError: If ``top`` is negative or exceeds the platform range.
-            ImportError: If Matplotlib is missing.
+            ImportError: If Seaborn is missing.
         """
     @property
     def state_prep_errors(

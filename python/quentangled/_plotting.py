@@ -1,4 +1,4 @@
-"""Matplotlib rendering for simulation results."""
+"""Seaborn charts for simulation results."""
 
 from typing import TYPE_CHECKING
 
@@ -26,13 +26,14 @@ def plot_probabilities(
             This choice does not affect the 32-state limit.
 
     Returns:
-        The Matplotlib Axes containing the chart. Call ``matplotlib.pyplot.show()``
-        to display it or use ``axes.figure.savefig(...)`` to save it.
+        The Matplotlib Axes containing the Seaborn chart. Call
+        ``matplotlib.pyplot.show()`` to display it or use
+        ``axes.figure.savefig(...)`` to save it.
 
     Raises:
         ValueError: If ``top`` is zero or the full result has more than 32
             basis states and ``top`` is ``None``.
-        ImportError: If Matplotlib is unavailable. Enable plotting with
+        ImportError: If Seaborn is unavailable. Enable plotting with
             ``uv sync --extra plot`` from a Quentangled checkout.
     """
     if top == 0:
@@ -44,15 +45,17 @@ def plot_probabilities(
         )
 
     try:
-        from matplotlib import pyplot
+        import seaborn as sns
     except ModuleNotFoundError as error:
-        if error.name != "matplotlib":
+        if error.name != "seaborn":
             raise
         raise ImportError(
-            "Probability plotting requires Matplotlib. "
+            "Probability plotting requires Seaborn. "
             'Run `uv add "quentangled[plot]"` in your project or '
             "`uv sync --extra plot` in a Quentangled checkout."
         ) from error
+
+    from matplotlib import container, pyplot
 
     states = result.basis_states() if top is None else result.top_states(top)
     if not include_zero:
@@ -64,11 +67,14 @@ def plot_probabilities(
     probabilities = [probability for _, probability in states]
     width = max(6.4, 0.45 * min(len(states), _MAX_FULL_PLOT_STATES))
     _, axes = pyplot.subplots(figsize=(width, 4.8), layout="constrained")
-    bars = axes.bar(labels, probabilities)
-    axes.bar_label(bars, fmt="%.3g", padding=3)
+    sns.barplot(x=labels, y=probabilities, order=labels, errorbar=None, ax=axes)
+    for bars in axes.containers:
+        if isinstance(bars, container.BarContainer):
+            axes.bar_label(bars, fmt="%.3g", padding=3)
     axes.set_xlabel("Basis state")
     axes.set_ylabel("Probability")
     axes.tick_params(axis="x", labelrotation=45)
     axes.margins(y=0.15)
     axes.set_ylim(bottom=0)
+    sns.despine(ax=axes)
     return axes

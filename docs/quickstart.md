@@ -86,6 +86,7 @@ Enable plotting with `uv add "quentangled[plot]"` in a uv project or
 If you are working in a checkout of this repository, run `uv sync --extra plot`.
 
 The chart uses the measurement probabilities from one simulation result.
+Seaborn draws the chart on Matplotlib axes, which you can customize or save.
 
 ```python
 axes = results[0].plot_probabilities()

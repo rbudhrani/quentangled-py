@@ -14,7 +14,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-plot = ["matplotlib>=3.10.7"]
+plot = ["matplotlib>=3.10.7", "seaborn>=0.13.2"]
 
 [build-system]
 requires = ["maturin>=1.9,<2"]
@@ -39,4 +39,4 @@ docs = [
 ]
 
 [tool.ty.analysis]
-allowed-unresolved-imports = ["matplotlib", "matplotlib.axes"]
+allowed-unresolved-imports = ["matplotlib", "matplotlib.axes", "seaborn"]
