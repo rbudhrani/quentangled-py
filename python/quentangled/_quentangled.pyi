@@ -2,6 +2,8 @@ from collections.abc import Sequence
 from os import PathLike
 from typing import Literal
 
+from matplotlib.axes import Axes
+
 class Circuit:
     """A validated quantum circuit built from indexed qubit gates.
 
@@ -247,6 +249,32 @@ class SimulationResult:
             TypeError: If ``limit`` cannot be interpreted as an integer.
             OverflowError: If ``limit`` is negative or exceeds the platform's
                 integer range.
+        """
+    def plot_probabilities(
+        self, *, top: int | None = None, include_zero: bool = False
+    ) -> Axes:
+        """Plot this result's measurement probabilities as a labeled bar chart.
+
+        Install the ``plot`` extra with ``uv add "quentangled[plot]"``.
+        With no ``top`` argument, states appear in basis-index order and the
+        full basis must contain at most 32 states, even when zeros are hidden.
+
+        Args:
+            top: Display up to this many states in descending probability
+                order, breaking ties by ascending basis-state index. Must be
+                positive.
+            include_zero: Include states whose probability is zero. Defaults
+                to ``False``.
+
+        Returns:
+            The Matplotlib Axes containing the chart.
+
+        Raises:
+            ValueError: If ``top`` is zero or the full basis exceeds 32 states
+                and ``top`` is omitted.
+            TypeError: If ``top`` cannot be interpreted as an integer.
+            OverflowError: If ``top`` is negative or exceeds the platform range.
+            ImportError: If Matplotlib is missing.
         """
     @property
     def state_prep_errors(

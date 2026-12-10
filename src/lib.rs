@@ -416,6 +416,37 @@ impl PySimulationResult {
             .collect()
     }
 
+    #[pyo3(signature = (*, top=None, include_zero=false))]
+    /// Plot this result's measurement probabilities as a labeled bar chart.
+    ///
+    /// Install the ``plot`` extra with ``uv add "quentangled[plot]"``.
+    /// With no ``top`` argument, states appear in basis-index order and the
+    /// full basis must contain at most 32 states, even when zeros are hidden.
+    ///
+    /// Args:
+    ///     top: Display up to this many states in descending probability order,
+    ///         breaking ties by ascending basis-state index. Must be positive.
+    ///     include_zero: Include states whose probability is zero. Defaults to
+    ///         ``False``.
+    /// Returns:
+    ///     The Matplotlib Axes containing the chart.
+    /// Raises:
+    ///     ValueError: If ``top`` is zero or the full basis exceeds 32 states
+    ///         and ``top`` is omitted.
+    ///     TypeError: If ``top`` cannot be interpreted as an integer.
+    ///     OverflowError: If ``top`` is negative or exceeds the platform range.
+    ///     ImportError: If Matplotlib is missing.
+    fn plot_probabilities(
+        slf: PyRef<'_, Self>,
+        py: Python<'_>,
+        top: Option<usize>,
+        include_zero: bool,
+    ) -> PyResult<Py<PyAny>> {
+        py.import("quentangled._plotting")?
+            .call_method1("plot_probabilities", (slf, top, include_zero))
+            .map(Bound::unbind)
+    }
+
     /// Return a concise textual representation of this simulation result.
     ///
     /// The representation includes the qubit count, the highest-probability

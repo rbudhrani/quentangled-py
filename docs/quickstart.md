@@ -2,40 +2,39 @@
 
 ## Install
 
-Quentangled requires Python 3.14 or newer. To keep its dependencies separate from other projects, create and activate a virtual environment:
+Quentangled requires Python 3.14 or newer.
+
+### With uv
+
+Add Quentangled to your project.
+
+```console
+uv add quentangled
+```
+
+Run scripts in the project environment with `uv run python your_script.py`.
+
+### With pip
+
+Create a virtual environment.
 
 ```console
 python -m venv .venv
 ```
 
-Activate it on macOS or Linux:
+Activate it on macOS or Linux.
 
 ```console
 source .venv/bin/activate
 ```
 
-On Windows Command Prompt:
+On Windows Command Prompt, run `.venv\Scripts\activate.bat`. On PowerShell,
+run `.\.venv\Scripts\Activate.ps1`.
 
-```console
-.venv\Scripts\activate.bat
-```
-
-On Windows PowerShell:
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-Then install Quentangled into the active environment:
+Install Quentangled into the active environment.
 
 ```console
 python -m pip install quentangled
-```
-
-If you manage your project with uv, add Quentangled as a project dependency instead; uv creates and manages the project environment for you:
-
-```console
-uv add quentangled
 ```
 
 ## Create and run a circuit
@@ -79,3 +78,26 @@ result.probability(0)
 ```
 
 `probability(index)` returns `None` if the basis-state index is out of range.
+
+## Plot measurement probabilities
+
+Enable plotting with `uv add "quentangled[plot]"` in a uv project or
+`python -m pip install "quentangled[plot]"` in an activated virtual environment.
+If you are working in a checkout of this repository, run `uv sync --extra plot`.
+
+The chart uses the measurement probabilities from one simulation result.
+
+```python
+axes = results[0].plot_probabilities()
+axes.figure.savefig("probabilities.png")
+```
+
+To display the chart from a script, call `matplotlib.pyplot.show()` after
+creating it.
+
+Bars are labeled with their probabilities. The default chart shows nonzero
+states in basis-index order. Use `include_zero=True` to display zero-probability
+states too. The full basis can contain at most 32 states when `top` is omitted,
+even if some states have zero probability. For larger results, use
+`results[0].plot_probabilities(top=10)` to show up to ten states in descending
+probability order. Ties are ordered by ascending basis-state index.
