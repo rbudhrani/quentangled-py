@@ -1,4 +1,5 @@
 import math
+import sys
 import tempfile
 import threading
 import unittest
@@ -210,6 +211,29 @@ class CircuitApiTests(unittest.TestCase):
             ValueError, "must have finite, normalised amplitudes"
         ):
             Simulator().execute(Circuit(1), initial_state=[(1 + 0j, 1 + 0j)])
+
+    def test_execute_reports_oversized_state_vector(self):
+        circuit = Circuit(sys.maxsize.bit_length() + 1)
+
+        with self.assertRaisesRegex(RuntimeError, "state vector.*size limits"):
+            Simulator().execute(circuit)
+
+    def test_execute_reports_oversized_result_allocation(self):
+        # The assignment count fits in an integer, but reserving one result
+        # per assignment exceeds the platform's allocation limit.
+        num_qubits = 0
+        while 3 ** (num_qubits + 1) <= sys.maxsize:
+            num_qubits += 1
+
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "quentangled.toml"
+            config_path.write_text(
+                "[state_prep_error]\np = 0.25\np_x = 0.5\np_z = 0.25\n",
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(RuntimeError, "could not reserve memory"):
+                Simulator(config_path).execute(Circuit(num_qubits))
 
     def test_state_preparation_errors_return_weighted_results(self):
         with tempfile.TemporaryDirectory() as directory:

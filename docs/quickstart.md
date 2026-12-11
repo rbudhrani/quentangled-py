@@ -53,6 +53,7 @@ print(results[0].probabilities())
 ```
 
 The probabilities for basis states `00` and `11` are each `0.5`; the other two basis states have probability zero. `probabilities()` and `amplitudes()` are ordered by basis-state index. For two qubits, the entries correspond to `00`, `01`, `10`, and `11`.
+Qubit 0 is the rightmost bit in each basis-state label.
 
 Qubits are indexed from zero. Gates that refer to an invalid qubit or otherwise violate circuit constraints raise `ValueError`.
 

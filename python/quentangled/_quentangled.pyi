@@ -224,7 +224,7 @@ class SimulationResult:
 
         Each bit string is the binary representation of its basis-state index,
         padded to ``num_qubits`` characters. Pairs are returned in ascending
-        basis-index order.
+        basis-index order. Qubit 0 is the rightmost (least-significant) bit.
 
         Returns:
             A list of ``(bit_string, probability)`` pairs. Its length is
@@ -334,8 +334,9 @@ class Simulator:
             ValueError: If ``initial_state`` has the wrong size or contains a
                 non-finite or non-normalised state, or if a state-preparation
                 override refers to a qubit outside the circuit.
-            RuntimeError: If the number of state-preparation assignments
-                exceeds the platform's capacity.
+            RuntimeError: If the state vector or number of state preparation
+                assignments exceeds platform limits, or if memory for the
+                simulation cannot be reserved.
         """
     def estimated_duration_ns(self, circuit: Circuit) -> float:
         """Estimate a circuit's total duration in nanoseconds.
