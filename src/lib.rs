@@ -231,6 +231,27 @@ struct PySimulationResult {
     inner: SimulationResult,
 }
 
+impl PySimulationResult {
+    fn indexed_probabilities(&self) -> impl Iterator<Item = (usize, f64)> + '_ {
+        self.inner
+            .amplitudes()
+            .iter()
+            .map(Complex64::norm_sqr)
+            .enumerate()
+    }
+
+    fn labeled_basis_states(
+        &self,
+        states: impl IntoIterator<Item = (usize, f64)>,
+    ) -> Vec<(String, f64)> {
+        let width = self.inner.num_qubits();
+        states
+            .into_iter()
+            .map(|(index, probability)| (format!("{index:0width$b}", width = width), probability))
+            .collect()
+    }
+}
+
 #[pymethods]
 impl PySimulationResult {
     #[getter]
@@ -305,10 +326,10 @@ impl PySimulationResult {
     /// Returns:
     ///     A list of ``(bit_string, probability)`` pairs.
     fn nonzero_probabilities(&self) -> Vec<(String, f64)> {
-        self.basis_states()
-            .into_iter()
-            .filter(|(_, probability)| *probability > 0.0)
-            .collect()
+        self.labeled_basis_states(
+            self.indexed_probabilities()
+                .filter(|(_, probability)| *probability > 0.0),
+        )
     }
 
     /// Return basis states whose measurement probability meets a threshold.
@@ -333,11 +354,10 @@ impl PySimulationResult {
             ));
         }
 
-        Ok(self
-            .basis_states()
-            .into_iter()
-            .filter(|(_, probability)| *probability >= threshold)
-            .collect())
+        Ok(self.labeled_basis_states(
+            self.indexed_probabilities()
+                .filter(|(_, probability)| *probability >= threshold),
+        ))
     }
 
     #[getter]
@@ -373,13 +393,7 @@ impl PySimulationResult {
     /// Returns:
     ///     A list of `(bit_string, probability)` pairs.
     fn basis_states(&self) -> Vec<(String, f64)> {
-        let width = self.inner.num_qubits();
-        self.inner
-            .probabilities()
-            .into_iter()
-            .enumerate()
-            .map(|(index, probability)| (format!("{index:0width$b}", width = width), probability))
-            .collect()
+        self.labeled_basis_states(self.indexed_probabilities())
     }
 
     #[pyo3(signature = (limit=5))]
@@ -399,23 +413,24 @@ impl PySimulationResult {
     ///     TypeError: If `limit` is not an integer.
     ///     OverflowError: If `limit` is negative or exceeds the platform range.
     fn top_states(&self, limit: usize) -> Vec<(String, f64)> {
-        let width = self.inner.num_qubits();
-        let mut states: Vec<(usize, f64)> =
-            self.inner.probabilities().into_iter().enumerate().collect();
+        if limit == 0 {
+            return Vec::new();
+        }
 
-        states.sort_by(
-            |(left_index, left_probability), (right_index, right_probability)| {
-                right_probability
-                    .total_cmp(left_probability)
-                    .then_with(|| left_index.cmp(right_index))
-            },
-        );
+        let mut states: Vec<_> = self.indexed_probabilities().collect();
+        let rank = |(left_index, left_probability): &(usize, f64),
+                    (right_index, right_probability): &(usize, f64)| {
+            right_probability
+                .total_cmp(left_probability)
+                .then_with(|| left_index.cmp(right_index))
+        };
 
-        states
-            .into_iter()
-            .take(limit)
-            .map(|(index, probability)| (format!("{index:0width$b}", width = width), probability))
-            .collect()
+        if limit < states.len() {
+            states.select_nth_unstable_by(limit, rank);
+            states.truncate(limit);
+        }
+        states.sort_unstable_by(rank);
+        self.labeled_basis_states(states)
     }
 
     #[pyo3(signature = (*, top=None, include_zero=false))]
