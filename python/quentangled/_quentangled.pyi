@@ -224,7 +224,7 @@ class SimulationResult:
 
         Each bit string is the binary representation of its basis-state index,
         padded to ``num_qubits`` characters. Pairs are returned in ascending
-        basis-index order.
+        basis-index order. Qubit 0 is the rightmost (least-significant) bit.
 
         Returns:
             A list of ``(bit_string, probability)`` pairs. Its length is

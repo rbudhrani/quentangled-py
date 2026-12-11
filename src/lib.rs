@@ -366,7 +366,7 @@ impl PySimulationResult {
     /// The returned pairs are ordered by basis-state index. For `n` qubits,
     /// each bit string is padded to exactly `n` characters. Basis index zero
     /// corresponds to `"00...0"` and index `2^n - 1` corresponds to
-    /// `"11...1"`. Qubit zero is the most-significant bit.
+    /// `"11...1"`. Qubit 0 is the rightmost (least-significant) bit.
     ///
     /// Returns:
     ///     A list of `(bit_string, probability)` pairs.
