@@ -334,8 +334,9 @@ class Simulator:
             ValueError: If ``initial_state`` has the wrong size or contains a
                 non-finite or non-normalised state, or if a state-preparation
                 override refers to a qubit outside the circuit.
-            RuntimeError: If the number of state-preparation assignments
-                exceeds the platform's capacity.
+            RuntimeError: If the state vector or number of state preparation
+                assignments exceeds platform limits, or if memory for the
+                simulation cannot be reserved.
         """
     def estimated_duration_ns(self, circuit: Circuit) -> float:
         """Estimate a circuit's total duration in nanoseconds.

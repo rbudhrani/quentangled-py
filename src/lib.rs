@@ -552,8 +552,9 @@ impl PySimulator {
     ///     ValueError: If ``initial_state`` has the wrong number of qubits or
     ///         contains a non-finite or non-normalised state, or if a
     ///         state-preparation override refers to a qubit outside the circuit.
-    ///     RuntimeError: If the number of state preparation assignments
-    ///         exceeds the platform's capacity.
+    ///     RuntimeError: If the state vector or number of state preparation
+    ///         assignments exceeds platform limits, or if memory for the
+    ///         simulation cannot be reserved.
     ///
     /// The Rust simulation runs without holding Python's GIL, allowing other
     /// Python threads to run while the circuit is executing.
@@ -635,9 +636,9 @@ fn simulation_error(error: SimulationError) -> PyErr {
         | SimulationError::StatePrepErrorQubitOutOfRange { .. } => {
             PyValueError::new_err(error.to_string())
         }
-        SimulationError::StatePrepPermutationCountOverflow => {
-            PyRuntimeError::new_err(error.to_string())
-        }
+        SimulationError::StatePrepPermutationCountOverflow
+        | SimulationError::StateVectorSizeOverflow { .. }
+        | SimulationError::AllocationFailed { .. } => PyRuntimeError::new_err(error.to_string()),
     }
 }
 
