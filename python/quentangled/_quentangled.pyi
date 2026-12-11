@@ -181,8 +181,7 @@ class SimulationResult:
             outside the range represented by this result.
 
         Raises:
-            TypeError: If ``basis_state`` is not an integer.
-            OverflowError: If the index cannot be represented by the platform.
+            TypeError: If ``basis_state`` cannot be interpreted as an integer.
         """
     def probability_entropy(self) -> float:
         """Calculate the Shannon entropy of measurement probabilities in bits.

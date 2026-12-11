@@ -1,5 +1,5 @@
 use num_complex::Complex64;
-use pyo3::exceptions::{PyRuntimeError, PyValueError};
+use pyo3::exceptions::{PyOverflowError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use quentangled::{
     Circuit, ConfigError, SimulationError, SimulationResult, Simulator, SimulatorConfig,
@@ -272,6 +272,8 @@ impl PySimulationResult {
     /// Returns:
     ///     The state's probability, or ``None`` if ``basis_state`` is outside
     ///     the range represented by this result.
+    /// Raises:
+    ///     TypeError: If ``basis_state`` cannot be interpreted as an integer.
     fn probability(
         &self,
         #[pyo3(from_py_with = probability_index)] basis_state: Option<usize>,
@@ -619,10 +621,16 @@ fn nonnegative_usize(value: &Bound<'_, PyAny>) -> PyResult<usize> {
 }
 
 fn probability_index(value: &Bound<'_, PyAny>) -> PyResult<Option<usize>> {
-    if value.is_instance_of::<pyo3::types::PyInt>() && value.lt(0)? {
-        return Ok(None);
+    match value.extract::<usize>() {
+        Ok(index) => Ok(Some(index)),
+        Err(error)
+            if value.is_instance_of::<pyo3::types::PyInt>()
+                && error.is_instance_of::<PyOverflowError>(value.py()) =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(error),
     }
-    value.extract::<usize>().map(Some)
 }
 
 fn circuit_error(error: quentangled::CircuitError) -> PyErr {
