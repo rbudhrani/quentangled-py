@@ -116,11 +116,12 @@ class CircuitApiTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "non-negative"):
             Circuit(2).cnot(-1, 0)
 
-    def test_negative_probability_index_returns_none(self):
+    def test_out_of_range_probability_index_returns_none(self):
         result = Simulator().execute(Circuit(1))[0]
 
-        self.assertIsNone(result.probability(-1))
-        self.assertIsNone(result.probability(-(1 << 200)))
+        for index in (-1, -(1 << 200), 2, 1 << (sys.maxsize.bit_length() + 1)):
+            with self.subTest(index=index):
+                self.assertIsNone(result.probability(index))
 
     def test_remaining_standard_gates(self):
         simulator = Simulator()
