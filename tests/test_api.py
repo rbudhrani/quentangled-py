@@ -332,18 +332,20 @@ class CircuitApiTests(unittest.TestCase):
         result = Simulator().execute(Circuit(1))[0]
 
         self.assertEqual(result.top_states(0), [])
-        self.assertEqual(len(result.top_states(20)), 2)
+        self.assertEqual(result.top_states(1), [("0", 1.0)])
+        self.assertEqual(result.top_states(20), [("0", 1.0), ("1", 0.0)])
 
     def test_three_qubit_top_states_default_to_five(self):
-        """The default top-state limit should be five."""
+        """The default limit should keep the first five tied basis states."""
         circuit = Circuit(3)
         for qubit in range(3):
             circuit.h(qubit)
 
         result = Simulator().execute(circuit)[0]
 
-        self.assertEqual(len(result.top_states()), 5)
-        self.assertEqual(len(result.top_states(20)), 8)
+        states = result.basis_states()
+        self.assertEqual(result.top_states(), states[:5])
+        self.assertEqual(result.top_states(20), states)
 
 
 if __name__ == "__main__":
