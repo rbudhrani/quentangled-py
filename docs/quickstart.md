@@ -70,6 +70,27 @@ results = Simulator().execute(
 
 This specifies each qubit independently and cannot represent an entangled initial state.
 
+## Draw a circuit
+
+Pass the circuit's diagram to `print` to view it in a terminal.
+
+```python
+print(circuit.draw())
+```
+
+```text
+q0: -[H]---o--
+           |
+q1: ------[X]-
+```
+
+Qubits appear in index order from the top, and gates appear in the order they
+were added from left to right. An `o` marks a control and paired `x` markers
+indicate a swap. Phase gate labels show the angle in radians.
+
+For LaTeX, use `circuit.draw("latex")` and paste the output into a document with
+`\usepackage{quantikz}` in its preamble.
+
 ## Inspect a result
 
 ```python

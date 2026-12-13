@@ -28,6 +28,53 @@ class CircuitApiTests(unittest.TestCase):
         self.assert_probability_almost_equal(result, 1, 0.0)
         self.assertEqual(len(result.amplitudes()), 4)
 
+    def test_draw_bell_state(self):
+        circuit = Circuit(2)
+        circuit.h(0)
+        circuit.cnot(0, 1)
+
+        self.assertEqual(
+            circuit.draw(),
+            "q0: -[H]---o--\n           |\nq1: ------[X]-",
+        )
+
+    def test_draw_connects_nonadjacent_qubits_and_preserves_control_direction(self):
+        circuit = Circuit(3)
+        circuit.cz(2, 0)
+        circuit.swap(2, 0)
+
+        self.assertEqual(
+            circuit.draw().splitlines(),
+            [
+                "q0: -[Z]--x-",
+                "      |   |",
+                "q1: --+---+-",
+                "      |   |",
+                "q2: --o---x-",
+            ],
+        )
+        self.assertEqual(
+            circuit.draw("latex").splitlines(),
+            [
+                r"\begin{quantikz}",
+                r"\lstick{$q_{0}$} & \gate{Z} & \swap{2} & \\",
+                r"\lstick{$q_{1}$} &  &  & \\",
+                r"\lstick{$q_{2}$} & \ctrl{-2} & \targX{} &",
+                r"\end{quantikz}",
+            ],
+        )
+
+    def test_draw_updates_only_after_a_gate_is_accepted(self):
+        circuit = Circuit(1)
+        self.assertEqual(circuit.draw(), "q0: -----")
+        with self.assertRaises(ValueError):
+            circuit.phase(0, math.nan)
+        circuit.phase(0, -0.5)
+        circuit.unitary(0, [1, 0, 0, 1])
+        self.assertEqual(circuit.draw(), "q0: -[P(-0.5)]--[U]-")
+        self.assertIn(r"\gate{P(-0.5)} & \gate{U}", circuit.draw("latex"))
+        self.assertEqual(Circuit(0).draw(), "Empty circuit (0 qubits)")
+
     def test_probability_summaries_for_bell_state(self):
         circuit = Circuit(2)
         circuit.h(0)

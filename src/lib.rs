@@ -7,10 +7,15 @@ use quentangled::{
 };
 use std::path::PathBuf;
 
+// Gate name, first qubit, optional second qubit, optional phase angle.
+type DrawingOperation = (&'static str, usize, Option<usize>, Option<f64>);
+
 #[pyclass(name = "Circuit")]
 /// A validated quantum circuit built from indexed qubit gates.
 struct PyCircuit {
     inner: Circuit,
+    // The Rust simulator does not expose its operation list.
+    drawing_operations: Vec<DrawingOperation>,
 }
 
 #[pymethods]
@@ -30,6 +35,7 @@ impl PyCircuit {
     fn new(#[pyo3(from_py_with = nonnegative_usize)] num_qubits: usize) -> Self {
         Self {
             inner: Circuit::new(num_qubits),
+            drawing_operations: Vec::new(),
         }
     }
 
@@ -40,6 +46,25 @@ impl PyCircuit {
     ///     The number of qubits as an integer.
     fn num_qubits(&self) -> usize {
         self.inner.num_qubits()
+    }
+
+    #[pyo3(signature = (output="text"))]
+    /// Draw the circuit with qubit 0 on top and gates in insertion order.
+    ///
+    /// Args:
+    ///     output: ``"text"`` for a terminal diagram or ``"latex"`` for a
+    ///         Quantikz snippet to use with the LaTeX ``quantikz`` package.
+    /// Returns:
+    ///     The diagram as a string.
+    /// Raises:
+    ///     ValueError: If ``output`` is unsupported.
+    fn draw(&self, py: Python<'_>, output: &str) -> PyResult<String> {
+        py.import("quentangled._drawing")?
+            .call_method1(
+                "draw_circuit",
+                (self.num_qubits(), &self.drawing_operations, output),
+            )?
+            .extract()
     }
 
     /// Apply an X (bit-flip) gate.
@@ -53,7 +78,9 @@ impl PyCircuit {
     /// Raises:
     ///     ValueError: If ``target`` is outside the circuit.
     fn x(&mut self, #[pyo3(from_py_with = nonnegative_usize)] target: usize) -> PyResult<()> {
-        self.inner.x(target).map(|_| ()).map_err(circuit_error)
+        self.inner.x(target).map_err(circuit_error)?;
+        self.drawing_operations.push(("X", target, None, None));
+        Ok(())
     }
 
     /// Apply a Y gate.
@@ -67,7 +94,9 @@ impl PyCircuit {
     /// Raises:
     ///     ValueError: If ``target`` is outside the circuit.
     fn y(&mut self, #[pyo3(from_py_with = nonnegative_usize)] target: usize) -> PyResult<()> {
-        self.inner.y(target).map(|_| ()).map_err(circuit_error)
+        self.inner.y(target).map_err(circuit_error)?;
+        self.drawing_operations.push(("Y", target, None, None));
+        Ok(())
     }
 
     /// Apply a Z (phase-flip) gate.
@@ -81,7 +110,9 @@ impl PyCircuit {
     /// Raises:
     ///     ValueError: If ``target`` is outside the circuit.
     fn z(&mut self, #[pyo3(from_py_with = nonnegative_usize)] target: usize) -> PyResult<()> {
-        self.inner.z(target).map(|_| ()).map_err(circuit_error)
+        self.inner.z(target).map_err(circuit_error)?;
+        self.drawing_operations.push(("Z", target, None, None));
+        Ok(())
     }
 
     /// Apply a Hadamard gate.
@@ -95,7 +126,9 @@ impl PyCircuit {
     /// Raises:
     ///     ValueError: If ``target`` is outside the circuit.
     fn h(&mut self, #[pyo3(from_py_with = nonnegative_usize)] target: usize) -> PyResult<()> {
-        self.inner.h(target).map(|_| ()).map_err(circuit_error)
+        self.inner.h(target).map_err(circuit_error)?;
+        self.drawing_operations.push(("H", target, None, None));
+        Ok(())
     }
 
     /// Apply a phase gate.
@@ -115,10 +148,10 @@ impl PyCircuit {
         #[pyo3(from_py_with = nonnegative_usize)] target: usize,
         theta: f64,
     ) -> PyResult<()> {
-        self.inner
-            .phase(target, theta)
-            .map(|_| ())
-            .map_err(circuit_error)
+        self.inner.phase(target, theta).map_err(circuit_error)?;
+        self.drawing_operations
+            .push(("P", target, None, Some(theta)));
+        Ok(())
     }
 
     #[pyo3(signature = (target, matrix, error_matrix=None, duration_ns=0.0))]
@@ -154,8 +187,9 @@ impl PyCircuit {
         let error_matrix = error_matrix.map(matrix_array).transpose()?;
         self.inner
             .unitary(target, matrix, error_matrix, duration_ns)
-            .map(|_| ())
-            .map_err(circuit_error)
+            .map_err(circuit_error)?;
+        self.drawing_operations.push(("U", target, None, None));
+        Ok(())
     }
 
     /// Apply a controlled-NOT (CNOT) gate.
@@ -175,10 +209,10 @@ impl PyCircuit {
         #[pyo3(from_py_with = nonnegative_usize)] control: usize,
         #[pyo3(from_py_with = nonnegative_usize)] target: usize,
     ) -> PyResult<()> {
-        self.inner
-            .cnot(control, target)
-            .map(|_| ())
-            .map_err(circuit_error)
+        self.inner.cnot(control, target).map_err(circuit_error)?;
+        self.drawing_operations
+            .push(("CX", control, Some(target), None));
+        Ok(())
     }
 
     /// Apply a controlled-Z (CZ) gate.
@@ -198,10 +232,10 @@ impl PyCircuit {
         #[pyo3(from_py_with = nonnegative_usize)] control: usize,
         #[pyo3(from_py_with = nonnegative_usize)] target: usize,
     ) -> PyResult<()> {
-        self.inner
-            .cz(control, target)
-            .map(|_| ())
-            .map_err(circuit_error)
+        self.inner.cz(control, target).map_err(circuit_error)?;
+        self.drawing_operations
+            .push(("CZ", control, Some(target), None));
+        Ok(())
     }
 
     /// Swap the states of two qubits.
@@ -221,7 +255,9 @@ impl PyCircuit {
         #[pyo3(from_py_with = nonnegative_usize)] q1: usize,
         #[pyo3(from_py_with = nonnegative_usize)] q2: usize,
     ) -> PyResult<()> {
-        self.inner.swap(q1, q2).map(|_| ()).map_err(circuit_error)
+        self.inner.swap(q1, q2).map_err(circuit_error)?;
+        self.drawing_operations.push(("SWAP", q1, Some(q2), None));
+        Ok(())
     }
 }
 
