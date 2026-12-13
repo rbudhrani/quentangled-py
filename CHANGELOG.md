@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/rbudhrani/quentangled-py/compare/quentangled-py-v0.2.0...quentangled-py-v0.3.0) (2026-12-13)
+
+
+### Features
+
+* Added functions to visualise the circuit using both text and latex. ([#18](https://github.com/rbudhrani/quentangled-py/issues/18)) ([497af41](https://github.com/rbudhrani/quentangled-py/commit/497af41e019b916a931e3a0ccff6724663cd4b29))
+
 ## [0.2.0](https://github.com/rbudhrani/quentangled-py/compare/quentangled-py-v0.1.0...quentangled-py-v0.2.0) (2026-12-11)
 
 
