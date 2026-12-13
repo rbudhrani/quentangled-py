@@ -27,6 +27,19 @@ class Circuit:
         Returns:
             The circuit width.
         """
+    def draw(self, output: Literal["text", "latex"] = "text") -> str:
+        """Draw the circuit with qubit 0 on top and gates in insertion order.
+
+        Args:
+            output: ``"text"`` for a terminal diagram or ``"latex"`` for a
+                Quantikz snippet to use with the LaTeX ``quantikz`` package.
+
+        Returns:
+            The diagram as a string.
+
+        Raises:
+            ValueError: If ``output`` is unsupported.
+        """
     def x(self, target: int) -> None:
         """Apply an X (bit-flip) gate to a qubit.
 
