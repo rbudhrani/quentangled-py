@@ -32,6 +32,26 @@ results = Simulator().execute(circuit)
 print("State probabilities:", results[0].probabilities())
 ```
 
+### Readout errors
+
+Use `result.readout_probabilities(model)` to calculate the probabilities of recorded outcomes after a simulation. 
+Set `p_0_to_1` for the chance of recording `1` when the measured bit is `0`, and `p_1_to_0` for the reverse. 
+Both rates must be finite and in `[0, 1]`. 
+Per-qubit rates override the shared defaults, which are zero when omitted.
+
+```python
+from quentangled import Circuit, ReadoutErrorModel, ReadoutErrorRates, Simulator
+
+result = Simulator().execute(Circuit(2))[0]
+model = ReadoutErrorModel(
+    default_rates=ReadoutErrorRates(p_0_to_1=0.02, p_1_to_0=0.08),
+    qubits={1: ReadoutErrorRates(p_0_to_1=0.04, p_1_to_0=0.10)},
+)
+print(result.readout_probabilities(model))
+```
+
+The returned list uses the same basis-state order as `probabilities()`, with qubit 0 at the least significant bit. The calculation uses the existing result and leaves its amplitudes and `probabilities()` intact. With state-preparation errors enabled, each recorded-outcome distribution is conditional on its result's assignment. To combine results, weight each distribution by its `state_prep_error_probability` and sum them element by element.
+
 ## Configuration
 Gate durations, rotation-angle errors, and state-preparation error probabilities can be set in a TOML file:
 ```toml
