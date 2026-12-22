@@ -26,7 +26,7 @@ source_suffix = {
 }
 master_doc = "index"
 exclude_patterns = ["_build"]
-html_theme = "sphinx_rtd_theme"
+html_theme = "furo"
 html_title = "Quentangled documentation"
 html_static_path = []
 
