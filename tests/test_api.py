@@ -5,7 +5,7 @@ import threading
 import unittest
 from pathlib import Path
 
-from quentangled import Circuit, Simulator
+from quentangled import Circuit, ReadoutErrorModel, ReadoutErrorRates, Simulator
 
 
 class CircuitApiTests(unittest.TestCase):
@@ -393,6 +393,107 @@ class CircuitApiTests(unittest.TestCase):
         states = result.basis_states()
         self.assertEqual(result.top_states(), states[:5])
         self.assertEqual(result.top_states(20), states)
+
+
+class ReadoutErrorTests(unittest.TestCase):
+    def test_asymmetric_rates_depend_on_the_measured_bit(self):
+        circuit = Circuit(1)
+        simulator = Simulator()
+        zero = simulator.execute(circuit)[0]
+        circuit.x(0)
+        one = simulator.execute(circuit)[0]
+        rates = ReadoutErrorRates(p_0_to_1=0.125, p_1_to_0=0.25)
+        model = ReadoutErrorModel(default_rates=rates)
+
+        self.assertEqual(rates.p_0_to_1, 0.125)
+        self.assertEqual(rates.p_1_to_0, 0.25)
+        self.assertEqual(zero.readout_probabilities(model), [0.875, 0.125])
+        self.assertEqual(one.readout_probabilities(model), [0.25, 0.75])
+
+    def test_per_qubit_rates_override_defaults_in_basis_state_order(self):
+        result = Simulator().execute(Circuit(3))[0]
+        model = ReadoutErrorModel(
+            default_rates=ReadoutErrorRates(p_0_to_1=1.0),
+            qubits={0: ReadoutErrorRates(), 2: ReadoutErrorRates(p_0_to_1=0.25)},
+        )
+
+        self.assertEqual(
+            result.readout_probabilities(model),
+            [0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.25, 0.0],
+        )
+
+    def test_zero_error_model_and_readout_leave_original_result_intact(self):
+        circuit = Circuit(1)
+        circuit.h(0)
+        result = Simulator().execute(circuit)[0]
+        amplitudes = result.amplitudes()
+        probabilities = result.probabilities()
+
+        self.assertEqual(
+            result.readout_probabilities(ReadoutErrorModel()), probabilities
+        )
+        noisy = result.readout_probabilities(
+            ReadoutErrorModel(default_rates=ReadoutErrorRates(p_0_to_1=1.0))
+        )
+        self.assertAlmostEqual(noisy[0], 0.0)
+        self.assertAlmostEqual(noisy[1], 1.0)
+        self.assertEqual(result.amplitudes(), amplitudes)
+        self.assertEqual(result.probabilities(), probabilities)
+
+    def test_readout_distributions_are_conditional_on_state_preparation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "quentangled.toml"
+            config_path.write_text(
+                "[state_prep_error]\np = 0.75\np_x = 0.25\np_z = 0.0\n",
+                encoding="utf-8",
+            )
+            results = Simulator(config_path).execute(Circuit(1))
+
+        model = ReadoutErrorModel(default_rates=ReadoutErrorRates(0.125, 0.25))
+        by_assignment = {
+            tuple(result.state_prep_errors): (
+                result.state_prep_error_probability,
+                result.readout_probabilities(model),
+            )
+            for result in results
+        }
+        self.assertEqual(
+            by_assignment,
+            {("none",): (0.75, [0.875, 0.125]), ("x",): (0.25, [0.25, 0.75])},
+        )
+
+    def test_invalid_rates_raise_value_error(self):
+        result = Simulator().execute(Circuit(1))[0]
+        for invalid in (-0.1, 1.1, math.nan, math.inf, -math.inf):
+            cases = (
+                (
+                    "default",
+                    ReadoutErrorModel(default_rates=ReadoutErrorRates(invalid)),
+                ),
+                (
+                    "qubit 0",
+                    ReadoutErrorModel(qubits={0: ReadoutErrorRates(0.0, invalid)}),
+                ),
+            )
+            for source, model in cases:
+                with (
+                    self.subTest(source=source, invalid=invalid),
+                    self.assertRaisesRegex(ValueError, source),
+                ):
+                    result.readout_probabilities(model)
+
+    def test_invalid_override_indices_raise_value_error(self):
+        result = Simulator().execute(Circuit(1))[0]
+        model = ReadoutErrorModel(qubits={1: ReadoutErrorRates()})
+        with self.assertRaisesRegex(ValueError, "references qubit 1"):
+            result.readout_probabilities(model)
+
+        for invalid in (-1, 1 << 100):
+            with (
+                self.subTest(index=invalid),
+                self.assertRaisesRegex(ValueError, "override index"),
+            ):
+                ReadoutErrorModel(qubits={invalid: ReadoutErrorRates()})
 
 
 if __name__ == "__main__":

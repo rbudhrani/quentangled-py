@@ -1,9 +1,10 @@
 use num_complex::Complex64;
 use pyo3::exceptions::{PyOverflowError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::types::PyDict;
 use quentangled::{
-    Circuit, ConfigError, SimulationError, SimulationResult, Simulator, SimulatorConfig,
-    StatePrepError,
+    Circuit, ConfigError, ReadoutErrorModel, ReadoutErrorRates, SimulationError, SimulationResult,
+    Simulator, SimulatorConfig, StatePrepError,
 };
 use std::path::PathBuf;
 
@@ -261,6 +262,86 @@ impl PyCircuit {
     }
 }
 
+#[pyclass(name = "ReadoutErrorRates", module = "quentangled", frozen)]
+/// Probabilities of misreporting a measured qubit in either direction.
+/// Both rates default to zero and must be finite and in ``[0, 1]`` when
+/// the model is applied.
+///
+/// Args:
+///     p_0_to_1: Probability of recording one when the measured bit is zero.
+///     p_1_to_0: Probability of recording zero when the measured bit is one.
+struct PyReadoutErrorRates {
+    inner: ReadoutErrorRates,
+}
+
+#[pymethods]
+impl PyReadoutErrorRates {
+    #[new]
+    #[pyo3(signature = (p_0_to_1=0.0, p_1_to_0=0.0))]
+    fn new(p_0_to_1: f64, p_1_to_0: f64) -> Self {
+        Self {
+            inner: ReadoutErrorRates { p_0_to_1, p_1_to_0 },
+        }
+    }
+
+    #[getter]
+    /// Probability of recording one when the measured bit is zero.
+    fn p_0_to_1(&self) -> f64 {
+        self.inner.p_0_to_1
+    }
+
+    #[getter]
+    /// Probability of recording zero when the measured bit is one.
+    fn p_1_to_0(&self) -> f64 {
+        self.inner.p_1_to_0
+    }
+}
+
+#[pyclass(name = "ReadoutErrorModel", module = "quentangled", frozen)]
+/// Independent readout error rates for final computational-basis measurements.
+///
+/// Args:
+///     default_rates: Rates for qubits without an override. Defaults to zero.
+///     qubits: Dictionary of overrides keyed by zero-based qubit index.
+///
+/// Raises:
+///     ValueError: If an override index is negative or exceeds the platform range.
+struct PyReadoutErrorModel {
+    inner: ReadoutErrorModel,
+}
+
+#[pymethods]
+impl PyReadoutErrorModel {
+    #[new]
+    #[pyo3(signature = (default_rates=None, qubits=None))]
+    fn new(
+        default_rates: Option<&PyReadoutErrorRates>,
+        qubits: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<Self> {
+        let mut inner = ReadoutErrorModel::default();
+        if let Some(default_rates) = default_rates {
+            inner.default_rates = default_rates.inner;
+        }
+        if let Some(qubits) = qubits {
+            // Index conversion can call Python while the input dictionary is shared.
+            for (index, rates) in qubits.copy()?.iter() {
+                let index = index.extract::<usize>().map_err(|error| {
+                    if error.is_instance_of::<PyOverflowError>(index.py()) {
+                        PyValueError::new_err(
+                            "readout override index is outside the platform range",
+                        )
+                    } else {
+                        error
+                    }
+                })?;
+                let rates = rates.extract::<PyRef<'_, PyReadoutErrorRates>>()?;
+                inner.qubits.insert(index, rates.inner);
+            }
+        }
+        Ok(Self { inner })
+    }
+}
+
 #[pyclass(name = "SimulationResult")]
 /// Final state amplitudes and measurement probabilities from a simulation.
 struct PySimulationResult {
@@ -319,6 +400,30 @@ impl PySimulationResult {
     ///     A list of floating-point probabilities.
     fn probabilities(&self) -> Vec<f64> {
         self.inner.probabilities()
+    }
+
+    /// Return the recorded-outcome probabilities after applying a readout model.
+    ///
+    /// The distribution is conditional on this result's state preparation
+    /// assignment and uses the same ordering as ``probabilities()``.
+    ///
+    /// Args:
+    ///     model: Readout error model to apply to this result.
+    ///
+    /// Returns:
+    ///     A list of probabilities in basis-state order, with qubit 0 at the
+    ///     least significant bit.
+    ///
+    /// Raises:
+    ///     ValueError: If a rate is non-finite or outside ``[0, 1]``, or an
+    ///         override references a qubit outside this result.
+    fn readout_probabilities(
+        &self,
+        py: Python<'_>,
+        model: &PyReadoutErrorModel,
+    ) -> PyResult<Vec<f64>> {
+        py.detach(|| self.inner.readout_probabilities(&model.inner))
+            .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 
     /// Return the probability of one basis state.
@@ -704,6 +809,8 @@ fn simulation_error(error: SimulationError) -> PyErr {
 #[pymodule]
 fn _quentangled(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyCircuit>()?;
+    module.add_class::<PyReadoutErrorRates>()?;
+    module.add_class::<PyReadoutErrorModel>()?;
     module.add_class::<PySimulationResult>()?;
     module.add_class::<PySimulator>()?;
     Ok(())
