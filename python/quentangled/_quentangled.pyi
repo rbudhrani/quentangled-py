@@ -147,6 +147,39 @@ class Circuit:
                 is invalid.
         """
 
+class ReadoutErrorRates:
+    """Probabilities of misreporting a measured qubit in either direction."""
+
+    def __init__(self, p_0_to_1: float = 0.0, p_1_to_0: float = 0.0) -> None:
+        """Create a pair of rates, each defaulting to zero.
+
+        Rates must be finite and in ``[0, 1]`` when the model is applied.
+        """
+    @property
+    def p_0_to_1(self) -> float:
+        """Probability of recording one when the measured bit is zero."""
+    @property
+    def p_1_to_0(self) -> float:
+        """Probability of recording zero when the measured bit is one."""
+
+class ReadoutErrorModel:
+    """Independent readout error rates for final computational-basis measurements."""
+
+    def __init__(
+        self,
+        default_rates: ReadoutErrorRates | None = None,
+        qubits: dict[int, ReadoutErrorRates] | None = None,
+    ) -> None:
+        """Create a readout model with optional per-qubit overrides.
+
+        Args:
+            default_rates: Rates for qubits without an override. Defaults to zero.
+            qubits: Dictionary of overrides keyed by zero-based qubit index.
+
+        Raises:
+            ValueError: If an override index is negative or exceeds the platform range.
+        """
+
 class SimulationResult:
     """Final state amplitudes and measurement probabilities from a simulation.
 
@@ -181,6 +214,23 @@ class SimulationResult:
 
         Returns:
             A list of probabilities, one for each basis state.
+        """
+    def readout_probabilities(self, model: ReadoutErrorModel) -> list[float]:
+        """Return the recorded-outcome probabilities after applying a readout model.
+
+        The distribution is conditional on this result's state preparation
+        assignment and uses the same ordering as ``probabilities()``.
+
+        Args:
+            model: Readout error model to apply to this result.
+
+        Returns:
+            A list of probabilities in basis-state order, with qubit 0 at the
+            least significant bit.
+
+        Raises:
+            ValueError: If a rate is non-finite or outside ``[0, 1]``, or an
+                override references a qubit outside this result.
         """
     def probability(self, basis_state: int) -> float | None:
         """Return the probability of one computational-basis state.
